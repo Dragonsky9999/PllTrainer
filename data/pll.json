@@ -1,0 +1,23 @@
+{
+  "U-Perm (a)": "R2 U' R' U' R U R U R U' R",
+  "U-Perm (b)": "R' U R' U' R' U' R' U R U R2",
+  "H-Perm": "M2 U M2 U2 M2 U M2",
+  "Z-Perm": "y x' R U' R' U D R' D U' R' U R D2 x",
+  "A-Perm (a)": "x' R' D R' U2 R D' R' U2 R2 x",
+  "A-Perm (b)": "x R D' R U2 R' D R U2 R2 x'",
+  "E-Perm": "y x' R U' R' D R U R' u2 R' U R D R' U' R x'",
+  "F-Perm": "y2 R U' R' U R2 y R U R' U' x U' R' U R U2 x'",
+  "G-Perm (a)": "R2 u R' U R' U' R u' R2 y' R' U R",
+  "G-Perm (b)": "R' U' R y R2 u R' U R U' R u' R2",
+  "G-Perm (c)": "R2 u' R U' R U R' u R2 y R U' R'",
+  "G-Perm (d)": "R U R' y' R2 u' R U' R' U R' u R2",
+  "R-Perm (a)": "R U2 R' U2 R B' R' U' R U R B R2",
+  "R-Perm (b)": "R' U2 R U2 R' F R U R' U' R' F' R2",
+  "J-Perm (a)": "y2 x U2 r' U' r U2 l' U R' U' R2 x2",
+  "J-Perm (b)": "R U2 R' U' R d2 R' U L' U' R",
+  "N-Perm (a)": "z D R' U R2 D' R U' D R' U R2 D' R U' z'",
+  "N-Perm (b)": "z D' R U' R2 D R' U D' R U' R2 D R' U z'",
+  "T-Perm": "R2 U' R2 u R2 y R2 U R2 D' y' R2",
+  "V-Perm": "R' U R' d' R' F' R2 U' R' U R' F R F",
+  "Y-Perm": "y' R2 u R2 U R2 D' R' U' R F2 R' U R"
+}

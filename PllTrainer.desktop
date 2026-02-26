@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=PllTrainer
+Comment=Practice PLL recognition
+Exec=/home/dragonsky/デスクトップ/PllTrainer/start_gui.sh
+Icon=application-python
+Terminal=false
+Categories=Game;Education;
