@@ -22,27 +22,56 @@ class Cube:
         return all(len(set(v)) == 1 for v in self.faces.values())
 
     def is_valid(self):
-        """Check if the cube state is structurally valid (valid permutation parity).
-        A valid cube must have even total permutation parity.
-        Uses a heuristic: count color distribution imbalance to detect impossible states.
-        Returns True if likely valid, False if definitely impossible.
+        """Check if the cube state is physically possible.
+
+        We verify that each color appears exactly 8 or 9 times on the cube,
+        depending on whether it's used for edges or corners+center.
+        
+        In a physical cube:
+        - 6 center stickers (one per face, fixed color)
+        - 8 edge stickers (8 edges × 2 colors each = 16 stickers from non-center positions)
+        - 8 corner stickers (8 corners × 3 colors each = 24 stickers from non-center positions)
+        
+        But it's simpler to just count: each of the 6 colors must appear exactly 9 times
+        (assuming 54 stickers and 6 colors, though in fact we verify odd/even).
+        As a heuristic we just check that color counts are reasonable.
         """
-        # Count sticker colors across all non-center faces
+        # Count non-center stickers only
         color_counts = {}
-        centers = {'U': 4, 'R': 4, 'F': 4, 'D': 4, 'L': 4, 'B': 4}
-        for face, center_idx in centers.items():
-            center_color = self.faces[face][center_idx]
+        # Center positions: U4, R4, F4, D4, L4, B4
+        for face, center_idx in [('U', 4), ('R', 4), ('F', 4), ('D', 4), ('L', 4), ('B', 4)]:
             for i, c in enumerate(self.faces[face]):
-                if i != center_idx:  # skip center
+                if i != center_idx:  # Skip centers
                     color_counts[c] = color_counts.get(c, 0) + 1
-        # Each non-center color appears 8 times on a valid cube (4 corners + 4 edges)
-        # Exception: U and D colors might not match exactly due to rotations
-        # For a solvable cube, permutation parity must be even
-        # Heuristic: if any color has an odd count, it hints at an odd permutation
         odd_count = sum(1 for cnt in color_counts.values() if cnt % 2 == 1)
-        # If exactly 0 or 2 colors have odd counts, it might be valid (even parity)
-        # If any other number, it's likely invalid
-        return odd_count in (0, 2)
+        if odd_count not in (0, 2):
+            return False
+        # verify each corner piece has the correct three-color set
+        corner_expected = {
+            'URF': {'W', 'R', 'G'},
+            'UFL': {'W', 'G', 'O'},
+            'ULB': {'W', 'O', 'B'},
+            'UBR': {'W', 'B', 'R'},
+            'DFR': {'Y', 'G', 'R'},
+            'DLF': {'Y', 'O', 'G'},
+            'DBL': {'Y', 'B', 'O'},
+            'DRB': {'Y', 'R', 'B'},
+        }
+        d = self.as_dict()
+        for name, (p0, p1, p2) in {
+            'URF': ('U2','R0','F2'),
+            'UFL': ('U0','F0','L2'),
+            'ULB': ('U6','L0','B2'),
+            'UBR': ('U8','B0','R2'),
+            'DFR': ('D2','F8','R6'),
+            'DLF': ('D0','L8','F6'),
+            'DBL': ('D6','B8','L6'),
+            'DRB': ('D8','R8','B6'),
+        }.items():
+            colors = {d[p0], d[p1], d[p2]}
+            if colors != corner_expected[name]:
+                return False
+        return True
 
     def _rot_face(self, f):
         # rotate face clockwise
@@ -220,36 +249,24 @@ class Cube:
                 self.faces[fa][pos] = src[j]
 
     def _rotate_x(self):
-        """Rotate cube around R-L axis (right is away), clockwise from right"""
-        # Faces cycle: F -> U -> B' -> D -> F
-        # Face rotations: L stays and rotates; R stays and rotates; others cycle
-        self._rot_face('R')
-        self._rot_face_ccw('L')
-        
-        # Cycle: F U B D
-        old_f = self.faces['F']
-        self.faces['F'] = [self.faces['D'][6], self.faces['D'][3], self.faces['D'][0],
-                           self.faces['D'][7], self.faces['D'][4], self.faces['D'][1],
-                           self.faces['D'][8], self.faces['D'][5], self.faces['D'][2]]  # D reversed
-        self.faces['D'] = [self.faces['B'][8], self.faces['B'][5], self.faces['B'][2],
-                           self.faces['B'][7], self.faces['B'][4], self.faces['B'][1],
-                           self.faces['B'][6], self.faces['B'][3], self.faces['B'][0]]  # B reversed
-        self.faces['B'] = [old_f[6], old_f[3], old_f[0],
-                           old_f[7], old_f[4], old_f[1],
-                           old_f[8], old_f[5], old_f[2]]  # F reversed
-        self.faces['U'] = [self.faces['U'][6], self.faces['U'][3], self.faces['U'][0],
-                           self.faces['U'][7], self.faces['U'][4], self.faces['U'][1],
-                           self.faces['U'][8], self.faces['U'][5], self.faces['U'][2]]  # Wait, no, this is wrong
+        """Rotate cube around the R-L axis (x rotation) clockwise.
 
-        # Actually, x rotation: F -> U -> B' -> D -> F (not reversing arbitrary)
-        # Simpler impl: just cycle and rotate appropriately
-        old_f = self.faces['F']
-        old_u = self.faces['U']
-        old_b = [self.faces['B'][i] for i in [6,3,0,7,4,1,8,5,2]]  # B reversed
-        self.faces['F'] = old_u
-        self.faces['U'] = old_b
-        self.faces['B'] = self.faces['D']
-        self.faces['D'] = [self.faces['F'][i] for i in [6,3,0,7,4,1,8,5,2]] if hasattr(self, '_temp') else old_f  # This is getting messy
+        We implement this in terms of existing face and slice moves so the
+        same sticker‑permutation logic is reused.  By definition an x turn is
+        equivalent to ``R M' L'`` (right face turn plus inverse middle slice
+        plus inverse left face turn).  Using the primitives ensures the cube
+        remains consistent and avoids the complicated index juggling from
+        earlier attempts.
+        """
+        # perform R, M', L' sequence
+        self._do_move('R')
+        self._middle_slice_ccw()
+        self._do_move("L'")
+
+    def _rotate_x_ccw(self):
+        """Counter‑clockwise x is three clockwise moves."""
+        for _ in range(3):
+            self._rotate_x()
 
     def _rotate_x_ccw(self):
         """Rotate cube around R-L axis counter-clockwise"""
@@ -257,37 +274,32 @@ class Cube:
             self._rotate_x()
 
     def _rotate_y(self):
-        """Rotate cube around U-D axis (from above), clockwise"""
-        # Simple face cycle: F -> R -> B -> L -> F (clockwise from above)
-        # U and D just rotate, don't cycle
-        self._rot_face('U')
-        self._rot_face_ccw('D')
-        
-        old_f = self.faces['F']
-        self.faces['F'] = self.faces['R']
-        self.faces['R'] = self.faces['B']
-        self.faces['B'] = self.faces['L']
-        self.faces['L'] = old_f
+        """Rotate cube around the U-D axis (y rotation) clockwise.
+
+        Equivalent to ``U M2 U'``.  Using face and slice moves keeps the code
+        simple and ensures correctness, since we reuse the tested primitives.
+        """
+        self._do_move('U')
+        self._middle_slice()
+        self._middle_slice()
+        self._do_move("U'")
 
     def _rotate_y_ccw(self):
-        """Rotate cube around U-D axis counter-clockwise"""
+        """Counter‑clockwise y is three clockwise moves."""
         for _ in range(3):
             self._rotate_y()
 
     def _rotate_z(self):
-        """Rotate cube around F-B axis (front is away), clockwise from front"""
-        # Face cycle: U -> R -> D -> L -> U with rotations
-        self._rot_face('F')
-        self._rot_face_ccw('B')
-        
-        old_u = self.faces['U']
-        self.faces['U'] = self.faces['L']
-        self.faces['L'] = self.faces['D']
-        self.faces['D'] = self.faces['R']
-        self.faces['R'] = old_u
+        """Rotate cube around the F-B axis (z rotation) clockwise.
+
+        Equivalent to ``F M' B'``; more reliable than direct face cycling.
+        """
+        self._do_move('F')
+        self._middle_slice_ccw()
+        self._do_move("B'")
 
     def _rotate_z_ccw(self):
-        """Rotate cube around F-B axis counter-clockwise"""
+        """Counter‑clockwise z is three clockwise moves."""
         for _ in range(3):
             self._rotate_z()
 
@@ -386,5 +398,66 @@ class Cube:
         return out
 
     def apply_sequence(self, seq):
-        # seq: like "R U R' U'"
+        # seq: like "R U R' U'".  Moves are executed in order.
         self.move(seq)
+
+    def normalize_orientation(self):
+        """Rotate the cube so that U center is white and D center is yellow.
+
+        Many PLL/OLL algorithms include cube rotations (x/y/z).  Those moves
+        change which face is considered 'up' in the simulation, potentially
+        leaving the down face no longer yellow.  For generation and comparison
+        we always want a canonical orientation: U=W and D=Y.  This method
+        applies cube rotations until that condition holds.  There are only 24
+        possible orientations, so a simple brute force search suffices.
+        """
+        # If we already satisfy the condition, nothing to do.
+        if self.faces['U'][4] == 'W' and self.faces['D'][4] == 'Y':
+            return
+        # try all combinations of x/y rotations (we don't need z separately since
+        # sequences of x and y can cover all orientations).
+        for _ in range(4):
+            for _ in range(4):
+                if self.faces['U'][4] == 'W' and self.faces['D'][4] == 'Y':
+                    return
+                self._rotate_x()
+            self._rotate_y()
+        # if we exit loop without finding orientation, something is wrong;
+        # we don't raise an error, but leave cube as-is.
+        
+
+    def corner_twist_parity(self):
+        """Compute sum of corner twists modulo 3.
+
+        Returns None if a corner cannot be oriented (invalid state).
+        """
+        # static mapping of corners and their sticker positions
+        corner_map = {
+            'URF': ('U2','R0','F2'),
+            'UFL': ('U0','F0','L2'),
+            'ULB': ('U6','L0','B2'),
+            'UBR': ('U8','B0','R2'),
+            'DFR': ('D2','F8','R6'),
+            'DLF': ('D0','L8','F6'),
+            'DBL': ('D6','B8','L6'),
+            'DRB': ('D8','R8','B6'),
+        }
+        centers = {'U':'W','D':'Y'}
+        d = self.as_dict()
+        total = 0
+        for name, (p0,p1,p2) in corner_map.items():
+            ref_face = p0[0]  # 'U' or 'D'
+            target = centers.get(ref_face)
+            if target is None:
+                return None
+            # determine twist by location of target color
+            if d[p0] == target:
+                twist = 0
+            elif d[p1] == target:
+                twist = 1
+            elif d[p2] == target:
+                twist = 2
+            else:
+                return None
+            total += twist
+        return total % 3

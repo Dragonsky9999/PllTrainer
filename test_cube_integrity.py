@@ -12,45 +12,29 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))
 
 from pll_trainer.cube import Cube
 
-def test_basic_moves_lower_layer():
-    """Test if lower layer stays intact after U/R/F/B/L moves"""
+def test_basic_moves_inverse():
+    """Verify that each face move followed by its inverse returns to solved."""
     print("=" * 70)
-    print("Testing if basic moves preserve lower layer (D layer)")
+    print("Testing basic moves have correct inverses")
     print("=" * 70)
-    
-    c = Cube()
-    
-    # Store initial D layer
-    initial_d = c.faces['D'].copy()
-    
-    # Test single move R (should not affect D layer)
-    c.apply_sequence("R")
-    if c.faces['D'] != initial_d:
-        print("✗ R move changed D layer!")
-        print(f"  Before: {initial_d}")
-        print(f"  After:  {c.faces['D']}")
-    else:
-        print("✓ R move preserves D layer")
-    
-    # Reset
-    c = Cube()
-    initial_d = c.faces['D'].copy()
-    c.apply_sequence("U")
-    if c.faces['D'] != initial_d:
-        print("✗ U move changed D layer!")
-    else:
-        print("✓ U move preserves D layer")
-    
-    # Reset
-    c = Cube()
-    initial_d = c.faces['D'].copy()
-    c.apply_sequence("F")
-    if c.faces['D'] != initial_d:
-        print("✗ F move changed D layer!")
-        print(f"  Before: {initial_d}")
-        print(f"  After:  {c.faces['D']}")
-    else:
-        print("✓ F move preserves D layer")
+    for face in ['U', 'R', 'F', 'B', 'L', 'D']:
+        c = Cube()
+        c.apply_sequence(face)
+        c.apply_sequence(face + "'")
+        print(f"{face} + {face}' solved? {c.is_solved()}")
+
+def test_rotation_moves():
+    """Ensure x/y/z rotations behave like proper cube rotations."""
+    print("\n" + "=" * 70)
+    print("Testing cube rotations x/y/z")
+    print("=" * 70)
+    for rot in ['x', 'y', 'z']:
+        c = Cube()
+        # four rotations should bring cube back to solved
+        for _ in range(4):
+            c.apply_sequence(rot)
+        print(f"{rot}^4 returns to solved? {c.is_solved()}")
+
 
 def test_sequence_integrity():
     """Test complex sequence and check if cube can return to solved"""
@@ -182,7 +166,8 @@ def check_d_layer_preservation():
     print(f"\nD-layer uniform? {len(d_colors) == 1} (unique colors: {d_colors})")
 
 if __name__ == '__main__':
-    test_basic_moves_lower_layer()
+    test_basic_moves_inverse()
+    test_rotation_moves()
     test_sequence_integrity()
     test_edge_parity()
     test_corner_parity()

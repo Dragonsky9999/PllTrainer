@@ -1,0 +1,5 @@
+{
+    "github.copilot.chat.agent.autoFix": true,
+    "chat.tools.terminal.ignoreDefaultAutoApproveRules": false,
+    "chat.tools.urls.autoApprove": {}
+}

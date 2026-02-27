@@ -123,9 +123,13 @@ class PllTrainerGUI:
         self.oll_label = tk.Label(self.frame, text='', font=('TkMonospaceFont', 10), fg='blue')
         self.oll_label.grid(row=3, column=0, columnspan=2, pady=4)
 
-        # status
+        # status and data info
         self.status = tk.Label(self.frame, text='')
         self.status.grid(row=4, column=0, columnspan=2)
+        from .pll_db import PLL_SAMPLE, OLL_SAMPLE
+        info = f"PLL count: {len(PLL_SAMPLE)}, OLL count: {len(OLL_SAMPLE)}"
+        self.data_label = tk.Label(self.frame, text=info, font=('TkDefaultFont', 8))
+        self.data_label.grid(row=5, column=0, columnspan=2)
 
         self.round = None
         self.next_round()

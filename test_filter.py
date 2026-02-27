@@ -39,16 +39,67 @@ from pll_trainer.cube import Cube
 from pll_trainer.pll_db import invert_alg
 
 errors = 0
-for name, alg in list(OLL_SAMPLE.items())[:5]:
+print("\nChecking bottom-two integrity of loaded PLL/OLL")
+origin = Cube().as_dict()
+bottom_two = [f'D{i}' for i in range(9)] + [f'{f}{i}' for f in ('F','R','B','L') for i in (3,4,5)]
+
+for name, alg in PLL_SAMPLE.items():
     c = Cube()
-    try:
-        c.apply_sequence(alg)
-        if not c.is_valid():
-            print(f"⚠ {name}: INVALID state after apply")
-            errors += 1
-    except Exception as e:
-        print(f"✗ {name}: {e}")
+    if alg:
+        c.apply_sequence(invert_alg(alg))
+    d = c.as_dict()
+    if any(d[pos] != origin[pos] for pos in bottom_two):
+        print(f"⚠ PLL {name} inverse disturbs bottom-two")
+        errors += 1
+
+for name, alg in OLL_SAMPLE.items():
+    c = Cube()
+    if alg:
+        c.apply_sequence(invert_alg(alg))
+    d = c.as_dict()
+    if any(d[pos] != origin[pos] for pos in bottom_two):
+        print(f"⚠ OLL {name} inverse disturbs bottom-two")
         errors += 1
 
 if errors == 0:
-    print("✓ All tested OLL work correctly")
+    print("✓ All loaded algorithms preserve bottom-two when reversed")
+
+# verify that all remaining PLLs behave like PLLs (uniform up face on
+# inverse sequence)
+errors2 = 0
+for name, alg in PLL_SAMPLE.items():
+    c = Cube()
+    if alg:
+        c.apply_sequence(invert_alg(alg))
+    uvals = {c.as_dict()[f'U{i}'] for i in range(9)}
+    if len(uvals) != 1:
+        print(f"⚠ PLL {name} inverse does not produce a uniform up face")
+        errors2 += 1
+if errors2 == 0:
+    print("✓ All filtered PLLs have inverses that keep one color on the U face")
+
+# generation consistency: run several rounds and ensure chosen_oll actually maps
+from pll_trainer.game import GameEngine, _cube_bottom_two_solved
+engine = GameEngine()
+for i in range(50):
+    rnd = engine.generate_round()
+    post = rnd['cube']
+    chosen = rnd['chosen_oll']
+    oll_alg = OLL_SAMPLE.get(chosen, '')
+    # reconstruct the pre-OLL state by undoing the OLL on the post state
+    pre = post.copy()
+    pre.apply_sequence(invert_alg(oll_alg))
+    pre.normalize_orientation()
+    # basic bottom-two sanity
+    if not (_cube_bottom_two_solved(pre) and _cube_bottom_two_solved(post)):
+        print(f"⚠ bottom-two check failed on round {i} alg {chosen}")
+        errors2 += 1
+    # applying the OLL again should yield the original post state
+    test = pre.copy()
+    test.apply_sequence(oll_alg)
+    test.normalize_orientation()
+    if test.as_dict() != post.as_dict():
+        print(f"⚠ generation consistency error on round {i} alg {chosen}")
+        errors2 += 1
+if errors2 == 0:
+    print("✓ generation consistency check passed for sampled rounds")
